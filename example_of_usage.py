@@ -14,7 +14,7 @@ import matplotlib.pyplot as plt
 from PIL import Image
 
 import augmentation as aug
-import main_class as nn                     # load_data jest w main_class (używa data_management)
+import main_class as nn                 
 from test_augmentation import download, FILE, LABELS
 
 N_SAMPLES = 200

@@ -184,69 +184,54 @@ class polska_gurom(object):
         
         if test_data:
             n_test = len(test_data)
-        
-        best_accuracy, stagnation_count = 0
+        n = len(training_data)
+
+        best_accuracy, stagnation_count = 0, 0
         local_learning_rate = learning_rate
-        for i in range(epochs):
-            
-            batches = batch_split(training_data, batch_size)    
+
+        for epoch in range(epochs):
+            batches = batch_split(training_data, batch_size)
             for batch in batches:
                 self.update_mini_batch(batch, local_learning_rate)
-            
+
             if test_data:
-                accuracy = self.result_test_data(test_data) / n_test
-                
-                print(f"Epoch {i}: {accuracy}")
-                
+                correct = self.result_test_data(test_data)
+                accuracy = correct / n_test
+                details = f"correct={correct}/{n_test}, accuracy={accuracy:.2%}, batches={len(batches)}, learning_rate={local_learning_rate}"
+                print("\n" + "=" * 60)
+                print(f"Epoch {epoch + 1}/{epochs}")
+                print(f"Training samples: {n}")
+                print(f"Batch count: {len(batches)}")
+                print(f"Learning rate: {local_learning_rate}")
+                print(f"Test result: {correct}/{n_test} ({accuracy:.2%})")
+                print("=" * 60)
+
                 if accuracy > best_accuracy:
                     best_accuracy = accuracy
                     stagnation_count = 0
                 else:
                     stagnation_count += 1
-                    
                     if stagnation_count == 5:
                         local_learning_rate /= 2
                         print(f"Decreasing the learning rate to {local_learning_rate}.")
                         stagnation_count = 0
-                        
-                        
+
+                dm.save_training_log(epoch + 1, details)
+
                 if learning_rate / 128 >= local_learning_rate:
                     print("Learning rate dropped below 128th of the original. Terminating the training process.")
                     return
-                
             else:
-                print(f"Epoch {i} completed")
-            
-                
-        n = len(training_data)
-        
-        for epoch in range(epochs):
-            batches = batch_split(training_data, batch_size)
-            for batch in batches:
-                self.update_mini_batch(batch, learning_rate)
-
-            if test_data:
-                correct = self.result_test_data(test_data)
-                accuracy = correct / n_test
-                details = f"correct={correct}/{n_test}, accuracy={accuracy:.2%}, batches={len(batches)}, learning_rate={learning_rate}"
+                details = f"completed, batches={len(batches)}, learning_rate={local_learning_rate}"
                 print("\n" + "=" * 60)
                 print(f"Epoch {epoch + 1}/{epochs}")
                 print(f"Training samples: {n}")
                 print(f"Batch count: {len(batches)}")
-                print(f"Learning rate: {learning_rate}")
-                print(f"Test result: {correct}/{n_test} ({accuracy:.2%})")
-                print("=" * 60)
-            else:
-                details = f"completed, batches={len(batches)}, learning_rate={learning_rate}"
-                print("\n" + "=" * 60)
-                print(f"Epoch {epoch + 1}/{epochs}")
-                print(f"Training samples: {n}")
-                print(f"Batch count: {len(batches)}")
-                print(f"Learning rate: {learning_rate}")
+                print(f"Learning rate: {local_learning_rate}")
                 print("Epoch completed successfully")
                 print("=" * 60)
 
-            dm.save_training_log(epoch + 1, details)
+                dm.save_training_log(epoch + 1, details)
 
     def ReLU_F(self, z):
         return np.maximum(0, z)
