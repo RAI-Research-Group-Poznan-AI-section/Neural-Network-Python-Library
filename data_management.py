@@ -1,7 +1,10 @@
-import random
+﻿import random
 
 import numpy as np
 import data_management as dm
+import os
+from datetime import datetime
+from PIL import Image
 from mathematic_functions import *
 
 class polska_gurom(object):
@@ -271,12 +274,6 @@ def load_data(pictures: str, labels: str) -> list[tuple[np.ndarray, int]]:
         data.append((x, vector))
     return data
 
-
-
-import os
-from datetime import datetime
-
-from PIL import Image
 
 
 def load_labels(labels_path: str, num_of_numbers: int = 10) -> list[int]:
