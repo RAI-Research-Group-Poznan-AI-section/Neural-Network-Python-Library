@@ -270,3 +270,54 @@ def load_data(pictures: str, labels: str) -> list[tuple[np.ndarray, int]]:
         vector[y] = 1.0
         data.append((x, vector))
     return data
+
+
+
+import os
+from datetime import datetime
+
+from PIL import Image
+
+
+def load_labels(labels_path: str, num_of_numbers: int = 10) -> list[int]:
+    if os.path.splitext(labels_path)[1].lower() == ".npy":
+        raw_labels = [str(v) for v in np.load(labels_path).ravel()]
+    else:
+        with open(labels_path, encoding="utf-8-sig") as f:
+            raw_labels = f.read().split()
+        if raw_labels and raw_labels[0].isalpha():
+            raw_labels = raw_labels[1:]
+
+    valid = [str(d) for d in range(num_of_numbers)]
+    labels = []
+    for i, value in enumerate(raw_labels):
+        if value not in valid:
+            raise ValueError(f"Label {i} in '{labels_path}' must be a digit 0 to {num_of_numbers - 1}, got '{value}'")
+        labels.append(int(value))
+    return labels
+
+
+def pictures_load(picture_path: str) -> list[np.ndarray]:
+    if not os.path.isdir(picture_path):
+        raise ValueError(f"'{picture_path}' is not a folder")
+
+    pictures = []
+    for filename in sorted(os.listdir(picture_path)):
+        if filename.lower().endswith((".png", ".jpg", ".jpeg", ".bmp")):
+            img = Image.open(os.path.join(picture_path, filename))
+            if img.mode != "L":
+                raise ValueError(f"Picture '{filename}' must be grayscale, got mode '{img.mode}'")
+            pictures.append(np.asarray(img, dtype=np.float64).reshape(-1, 1) / 255)
+
+    if not pictures:
+        raise ValueError(f"No pictures found in '{picture_path}'")
+    return pictures
+
+
+def save_training_log(epoch: int, details: str, results_dir: str = "results_of_training") -> str:
+    os.makedirs(results_dir, exist_ok=True)
+    log_path = os.path.join(results_dir, "log.txt")
+    timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    with open(log_path, "a", encoding="utf-8") as f:
+        f.write(f"[{timestamp}] epoch={epoch} | {details}\n")
+    return log_path

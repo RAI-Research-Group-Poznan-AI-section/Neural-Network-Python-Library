@@ -5,11 +5,7 @@ from typing import Literal
 from mathematic_functions import *
 
 class polska_gurom(object):
-<<<<<<< Updated upstream
-    def __init__(self , sizes, cost: Literal["quadratic","cross_entropy"] = "cross_entropy"):
-=======
-    def __init__(self , sizes, dropout: bool = False):
->>>>>>> Stashed changes
+    def __init__(self , sizes, cost: Literal["quadratic","cross_entropy"] = "cross_entropy", dropout: bool = False):
         self.num_layers = len(sizes)
         self.sizes = sizes
         self.biases = [np.random.randn(y, 1) for y in sizes[1:]]
@@ -188,7 +184,6 @@ class polska_gurom(object):
         
         if test_data:
             n_test = len(test_data)
-<<<<<<< Updated upstream
         
         best_accuracy, stagnation_count = 0
         local_learning_rate = learning_rate
@@ -223,7 +218,6 @@ class polska_gurom(object):
                 print(f"Epoch {i} completed")
             
                 
-=======
         n = len(training_data)
         
         for epoch in range(epochs):
@@ -267,7 +261,7 @@ class polska_gurom(object):
         mask = (np.random.rand(*neurons.shape) < prob).astype(float) / prob
         output = neurons * mask
         return output, mask
->>>>>>> Stashed changes
+
 
 def batch_split(training_data: list, mini_batch_size: int = 10) -> list:
         """
