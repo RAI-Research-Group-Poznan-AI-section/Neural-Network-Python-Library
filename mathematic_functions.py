@@ -48,6 +48,89 @@ def cost_function_derivative(output_activations: np.ndarray, y: np.ndarray) -> n
     """
     return (output_activations - y)
 
+def ReLU_F(z: float | np.ndarray) -> float | np.ndarray:
+    """
+    Computes the forward pass of the ReLU activation function.
+
+    Parameters:
+    z (float or np.ndarray): Weighted input value, vector, or matrix.
+
+    Returns:
+    float or np.ndarray: Activated values with negative entries set to 0.
+    """
+    return np.maximum(0, z)
+
+def ReLU_B(z: np.ndarray, gradient: np.ndarray) -> np.ndarray:
+    """
+    Computes the backward pass (gradient) through the ReLU activation function.
+
+    Parameters:
+    z (np.ndarray): Weighted input values from the forward pass.
+    gradient (np.ndarray): Upstream gradient flowing back from the next layer.
+
+    Returns:
+    np.ndarray: Gradient with entries zeroed where 'z' is less than or equal to 0.
+    """
+    dx = gradient.copy()
+    dx[z <= 0] = 0
+    return dx
+
+class SigmoidActivation:
+
+    @staticmethod
+    def fn(z: float | np.ndarray) -> float | np.ndarray:
+        """
+        Computes the sigmoid activation function.
+
+        Parameters:
+        z (float or numpy.ndarray): Weighted input value, vector, or matrix.
+
+        Returns:
+        float or numpy.ndarray: Output values mapped to the range (0, 1).
+        """
+        return sigmoid_function(z)
+
+    @staticmethod
+    def derivative(z: float | np.ndarray) -> float | np.ndarray:
+        """
+        Computes the derivative of the sigmoid activation function with respect to 'z'.
+
+        Parameters:
+        z (float or numpy.ndarray): Weighted input value, vector, or matrix.
+
+        Returns:
+        float or numpy.ndarray: Derivative values.
+        """
+        return sigmoid_derivative(sigmoid_function(z))
+
+class RELUActivation:
+
+    @staticmethod
+    def fn(z: float | np.ndarray) -> float | np.ndarray:
+        """
+        Computes the ReLU activation function.
+
+        Parameters:
+        z (float or numpy.ndarray): Weighted input value, vector, or matrix.
+
+        Returns:
+        float or numpy.ndarray: Activated values with negative entries set to 0.
+        """
+        return np.maximum(0, z)
+
+    @staticmethod
+    def derivative(z: np.ndarray) -> np.ndarray:
+        """
+        Computes the derivative of the ReLU activation function with respect to 'z'.
+
+        Parameters:
+        z (np.ndarray): Weighted input values from the forward pass.
+
+        Returns:
+        np.ndarray: Derivative values (1 where z > 0, 0 elsewhere).
+        """
+        return (z > 0).astype(float)
+
 class QuadraticCost:
     
     @staticmethod

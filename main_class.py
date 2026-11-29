@@ -5,7 +5,7 @@ from typing import Literal
 from mathematic_functions import *
 
 class polska_gurom(object):
-    def __init__(self , sizes, cost: Literal["quadratic","cross_entropy"] = "cross_entropy", dropout: bool = False):
+    def __init__(self , sizes, cost: Literal["quadratic","cross_entropy"] = "cross_entropy", activation: Literal["sigmoid", "RELU"] = "sigmoid", dropout: bool = False):
         self.num_layers = len(sizes)
         self.sizes = sizes
         self.biases = [np.random.randn(y, 1) for y in sizes[1:]]
@@ -16,6 +16,10 @@ class polska_gurom(object):
         cost_dict = {"quadratic" : QuadraticCost, "cross_entropy" : CrossEntropyCost}
         if cost not in cost_dict.keys(): raise ValueError(f"Unknown cost function: '{cost}'.")
         self.cost = cost_dict[cost]
+
+        activation_dict = {"sigmoid" : SigmoidActivation, "RELU" : RELUActivation}
+        if activation not in activation_dict.keys(): raise ValueError(f"Unknown activation function: '{activation}'.")
+        self.activation = activation_dict[activation]
         
     def feedforward(self, x:np.ndarray) -> np.ndarray:
         """
@@ -38,7 +42,10 @@ class polska_gurom(object):
             w = self.weights[i]
             b = self.biases[i]
             z = (w @ input) + b
-            input = sigmoid_function(z)
+            if i < len(self.weights) - 1:
+                input = self.activation.fn(z)
+            else:
+                input = sigmoid_function(z)
             
         return input
 
@@ -137,7 +144,10 @@ class polska_gurom(object):
         for i, (w, b) in enumerate(zip(self.weights, self.biases)):
             z = np.dot(w, input) + b
             zs.append(z)
-            input = sigmoid_function(z)
+            if i < self.num_layers - 2:
+                input = self.activation.fn(z)
+            else:
+                input = sigmoid_function(z)
             if self.use_dropout and i < self.num_layers - 2:
                 input, mask = self.dropout(self.dropout_rate, input)
                 masks.append(mask)
@@ -151,14 +161,14 @@ class polska_gurom(object):
         grad_w[-1] = np.dot(error, activations[-2].T)
         
         for l in range(2, self.num_layers):
-            error = np.dot(self.weights[-l+1].T, error) * sigmoid_derivative(sigmoid_function(zs[-l]))
+            error = np.dot(self.weights[-l+1].T, error) * self.activation.derivative(zs[-l])
             error = error * masks[-l]
             grad_b[-l] = error
             grad_w[-l] = np.dot(error, activations[-l-1].T)
         
         return (grad_b, grad_w)
 
-    def train(self, training_data: list[tuple[np.ndarray,np.ndarray]], epochs: int, batch_size: int, learning_rate: float, test_data: list[tuple[np.ndarray, int]] = None):
+    def train(self, training_data: list[tuple[np.ndarray,np.ndarray]], epochs: int, batch_size: int, learning_rate: float, test_data: list[tuple[np.ndarray, int]] = None, save_path: str | None = "results_of_training/model.json"):
         """
 
         Parameters:
@@ -187,6 +197,7 @@ class polska_gurom(object):
         n = len(training_data)
 
         best_accuracy, stagnation_count = 0, 0
+        best_weights = None
         local_learning_rate = learning_rate
 
         for epoch in range(epochs):
@@ -208,6 +219,7 @@ class polska_gurom(object):
 
                 if accuracy > best_accuracy:
                     best_accuracy = accuracy
+                    best_weights = ([w.copy() for w in self.weights], [b.copy() for b in self.biases])
                     stagnation_count = 0
                 else:
                     stagnation_count += 1
@@ -220,7 +232,7 @@ class polska_gurom(object):
 
                 if learning_rate / 128 >= local_learning_rate:
                     print("Learning rate dropped below 128th of the original. Terminating the training process.")
-                    return
+                    break
             else:
                 details = f"completed, batches={len(batches)}, learning_rate={local_learning_rate}"
                 print("\n" + "=" * 60)
@@ -233,15 +245,25 @@ class polska_gurom(object):
 
                 dm.save_training_log(epoch + 1, details)
 
-    def ReLU_F(self, z):
-        return np.maximum(0, z)
+        if best_weights is not None:
+            self.weights, self.biases = best_weights
+        if save_path:
+            saved_to = dm.save_model(self, save_path, accuracy=best_accuracy if test_data else None)
+            print(f"Model saved to: {saved_to}")
 
-    def ReLU_B(self, z, gradient):
-        dx = gradient.copy()
-        dx[z <= 0] = 0
-        return dx
 
     def dropout(self, bounce_rate, neurons):
+        """
+        Applies inverted dropout to a layer's activations during training.
+
+        Parameters:
+        bounce_rate (float): Probability of dropping (zeroing) each neuron, in the range [0, 1).
+        neurons (np.ndarray): Layer activations to apply dropout to.
+
+        Returns:
+        tuple[np.ndarray, np.ndarray]: A tuple (output, mask) containing the scaled activations
+                                       after dropout and the binary/scaled mask used in backprop.
+        """
         prob = 1.0 - bounce_rate 
         mask = (np.random.rand(*neurons.shape) < prob).astype(float) / prob
         output = neurons * mask

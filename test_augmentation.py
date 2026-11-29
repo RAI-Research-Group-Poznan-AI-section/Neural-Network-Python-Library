@@ -1,7 +1,8 @@
-"""Pobiera MNIST, testuje każdą metodę z augmentation.py i zapisuje przykładowe obrazy.
+"""
+Downloads MNIST, tests every method from augmentation.py and saves example images.
 
-Uruchomienie:  python test_augmentation.py
-Wynik:         augmentation_examples/augmentation_examples.png (+ pojedyncze pliki per metoda)
+Usage:  python test_augmentation.py
+Output: augmentation_examples/augmentation_examples.png (+ a separate file per method)
 """
 import gzip
 import os
@@ -25,28 +26,50 @@ LABELS = "t10k-labels-idx1-ubyte.gz"
 
 
 def download(name: str) -> str:
+    """
+    Downloads an MNIST file into the local data folder, unless it is already there.
+
+    Parameters:
+    name (str): The name of the file, e.g. "t10k-images-idx3-ubyte.gz".
+
+    Returns:
+    str: The path to the downloaded file.
+
+    Raises:
+    RuntimeError: If the file could not be downloaded from any of the mirrors.
+    """
     os.makedirs(DATA_DIR, exist_ok=True)
     path = os.path.join(DATA_DIR, name)
     if os.path.exists(path):
         return path
     for mirror in MIRRORS:
         try:
-            print(f"Pobieranie {mirror}{name} ...")
+            print(f"Downloading {mirror}{name} ...")
             urllib.request.urlretrieve(mirror + name, path)
             return path
         except Exception as e:
-            print("  nieudane:", e)
-    raise RuntimeError(f"Nie udało się pobrać {name}")
+            print("  failed:", e)
+    raise RuntimeError(f"Could not download {name}")
 
 
 def load_mnist(n: int = 500):
+    """
+    Loads the first n images of the MNIST test set in the format used by the network.
+
+    Parameters:
+    n (int): The number of samples to load.
+
+    Returns:
+    list[tuple[np.ndarray, np.ndarray]]: A list of tuples (x, y), where 'x' is the image as a (784, 1) column vector
+                                         with values in [0, 1] and 'y' is a one-hot label of shape (10, 1).
+    """
     with gzip.open(download(FILE), "rb") as f:
         images = np.frombuffer(f.read(), np.uint8, offset=16).reshape(-1, 784)
     with gzip.open(download(LABELS), "rb") as f:
         labels = np.frombuffer(f.read(), np.uint8, offset=8)
     data = []
     for img, lab in zip(images[:n], labels[:n]):
-        x = (img.astype(np.float64) / 255.0).reshape(784, 1)   # format sieci: (784, 1)
+        x = (img.astype(np.float64) / 255.0).reshape(784, 1)
         y = np.zeros((10, 1))
         y[lab] = 1.0
         data.append((x, y))
@@ -54,17 +77,30 @@ def load_mnist(n: int = 500):
 
 
 def check(name, cond, results):
+    """
+    Records the result of a single check and prints it.
+
+    Parameters:
+    name (str): The description of the check.
+    cond (bool): Whether the check passed.
+    results (list): The list the tuple (name, passed) is appended to.
+    """
     results.append((name, bool(cond)))
     print(f"  [{'OK' if cond else 'FAIL'}] {name}")
 
 
 def main():
+    """
+    Runs all augmentation tests on MNIST samples and saves one example image per method.
+
+    Returns:
+    bool: True if all checks passed, False otherwise.
+    """
     np.random.seed(0)
     data = load_mnist()
-    print(f"Załadowano {len(data)} obrazów, kształt x={data[0][0].shape}")
+    print(f"Loaded {len(data)} images, shape x={data[0][0].shape}")
     results = []
 
-    # --- test generyczny dla każdej metody ---
     examples = {}
     for name, func in aug.AUGMENTATION_METHODS.items():
         print(f"\nMetoda: {name}")
@@ -77,7 +113,7 @@ def main():
             ok_shape &= out.shape == x.shape
             ok_range &= out.min() >= 0.0 and out.max() <= 1.0
             ok_dtype &= out.dtype == x.dtype
-            ok_pure &= np.array_equal(x, x_copy)      # nie modyfikuje wejścia
+            ok_pure &= np.array_equal(x, x_copy)
             changed += not np.array_equal(out, x)
         check(f"{name}: zachowuje kształt (784,1)", ok_shape, results)
         check(f"{name}: wartości w [0,1]", ok_range, results)
@@ -85,12 +121,10 @@ def main():
         check(f"{name}: nie modyfikuje oryginału", ok_pure, results)
         check(f"{name}: realnie zmienia obraz ({changed}/200)", changed > 150, results)
 
-        # przykład do wizualizacji: weź obraz, który wyraźnie się zmienił
         idx = 3
         np.random.seed(1)
         examples[name] = (data[idx][0], func(data[idx][0], **kwargs))
 
-    # --- testy semantyczne ---
     print("\nTesty semantyczne")
     x = data[0][0]
     img = x.reshape(28, 28)
@@ -123,7 +157,6 @@ def main():
     ok_zoom = all(aug.zoom_image(d[0], (0.5, 1.5)).shape == (784, 1) for d in data[:300])
     check("zoom: zawsze poprawny rozmiar dla szerokiego zakresu", ok_zoom, results)
 
-    # --- test augment_dataset ---
     print("\naugment_dataset")
     small = data[:20]
     methods = ["noise", "rotate", "shift", "zoom", "brightness", "shear", "erase", "blur"]
@@ -148,7 +181,6 @@ def main():
     except ValueError:
         check("nieznana metoda -> ValueError", True, results)
 
-    # --- obrazy wynikowe ---
     os.makedirs(OUT_DIR, exist_ok=True)
     names = list(examples)
     cols = 4

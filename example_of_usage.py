@@ -1,8 +1,9 @@
-"""Przykład: MNIST (zbiór testowy) -> load_data -> augmentacja -> sieć.
+"""
+Example: MNIST (test set) -> load_data -> augmentation -> network.
 
-Sprawdza kompatybilność load_data z MNIST. load_data oczekuje folderu z obrazami
-(grayscale) i pliku z etykietami, więc skrypt eksportuje zbiór testowy MNIST do takiego
-formatu (bez zmieniania load_data), a potem wczytuje go standardową funkcją.
+Checks that load_data is compatible with MNIST. load_data expects a folder with grayscale
+pictures and a file with labels, so the script exports the MNIST test set to that format
+and then loads it with the standard function.
 """
 import gzip
 import os
@@ -24,7 +25,16 @@ LABELS_PATH = os.path.join(EXPORT_DIR, "labels.csv")
 
 
 def export_mnist_test(n: int = N_SAMPLES) -> None:
-    """Zapisuje n pierwszych obrazów zbioru testowego MNIST jako PNG + labels.csv."""
+    """
+    Exports the first n images of the MNIST test set as PNG files together with a labels.csv file.
+    The MNIST archive is downloaded first if it is not available locally.
+
+    Parameters:
+    n (int): The number of images to export (at most 10000).
+
+    Returns:
+    None: The pictures are saved in PICTURES_DIR and the labels in LABELS_PATH.
+    """
     with gzip.open(download(FILE), "rb") as f:
         images = np.frombuffer(f.read(), np.uint8, offset=16).reshape(-1, 28, 28)
     with gzip.open(download(LABELS), "rb") as f:
@@ -38,6 +48,18 @@ def export_mnist_test(n: int = N_SAMPLES) -> None:
 
 
 def save_examples(data, sample_index: int = 3, out_dir: str = "augmentation_examples_load_data") -> None:
+    """
+    Applies every augmentation method once to a single sample and saves the original and
+    all results as one image grid. Also checks the shape, the value range and that the image changed.
+
+    Parameters:
+    data (list[tuple[np.ndarray, np.ndarray]]): The samples loaded with load_data.
+    sample_index (int): The index of the sample to augment.
+    out_dir (str): The folder the image is saved to.
+
+    Returns:
+    None: The image is saved as augmentation_examples.png in out_dir.
+    """
     os.makedirs(out_dir, exist_ok=True)
     x, y = data[sample_index]
     names = list(aug.AUGMENTATION_METHODS)
@@ -48,7 +70,7 @@ def save_examples(data, sample_index: int = 3, out_dir: str = "augmentation_exam
     for ax in axes:
         ax.axis("off")
     axes[0].imshow(x.reshape(28, 28), cmap="gray", vmin=0, vmax=1)
-    axes[0].set_title(f"ORYGINAŁ (cyfra {int(np.argmax(y))})")
+    axes[0].set_title(f"ORIGINAL (digit {int(np.argmax(y))})")
     np.random.seed(1)
     for ax, name in zip(axes[1:], names):
         kwargs = {"img_shape": (28, 28)} if name in aug._NEEDS_IMG_SHAPE else {}
@@ -61,35 +83,38 @@ def save_examples(data, sample_index: int = 3, out_dir: str = "augmentation_exam
     path = os.path.join(out_dir, "augmentation_examples.png")
     fig.savefig(path, dpi=110)
     plt.close(fig)
-    print(f"Zapisano przykłady (po jednym na funkcję): {os.path.abspath(path)}")
+    print(f"Saved examples (one per method): {os.path.abspath(path)}")
 
 
 def main():
+    """
+    Runs the whole pipeline: export of MNIST, load_data, augmentation and a pass through the network.
+
+    Returns:
+    None
+    """
     export_mnist_test()
 
-    # 1) wczytanie przez load_data
     data = nn.load_data(PICTURES_DIR, LABELS_PATH)
     x, y = data[0]
-    print(f"Wczytano {len(data)} próbek; x: {x.shape} [{x.min():.2f}, {x.max():.2f}], y: {y.shape}")
+    print(f"Loaded {len(data)} samples; x: {x.shape} [{x.min():.2f}, {x.max():.2f}], y: {y.shape}")
     assert len(data) == N_SAMPLES and x.shape == (784, 1) and y.shape == (10, 1)
     assert 0.0 <= x.min() and x.max() <= 1.0 and y.sum() == 1.0
 
-    # 2) augmentacja
     methods = ["noise", "rotate", "shift", "zoom", "brightness", "shear", "erase", "blur"]
     augmented = aug.augment_dataset(data, methods, copies_per_method=1, seed=0)
-    print(f"Po augmentacji: {len(augmented)} próbek (oczekiwano {len(data) * (1 + len(methods))})")
+    print(f"After augmentation: {len(augmented)} samples (expected {len(data) * (1 + len(methods))})")
     assert len(augmented) == len(data) * (1 + len(methods))
     assert all(a.shape == (784, 1) and b.shape == (10, 1) for a, b in augmented)
 
-    # 3) przepuszczenie przez sieć (kompatybilność wymiarów z feedforward/backprop)
     save_examples(data)
 
     network = nn.polska_gurom([784, 30, 10])
-    print("feedforward na zaugmentowanej próbce:", network.feedforward(augmented[-1][0]).shape)
+    print("feedforward on an augmented sample:", network.feedforward(augmented[-1][0]).shape)
     network.update_mini_batch(augmented[:10], 3.0)
     correct = network.result_test_data(data)
-    print(f"Sieć nieuczona na danych testowych: {correct}/{len(data)} (losowo ~10%)")
-    print("OK: load_data + augmentation + sieć są ze sobą kompatybilne.")
+    print(f"Untrained network on the test data: {correct}/{len(data)} (random ~10%)")
+    print("OK: load_data, augmentation and the network are compatible.")
 
 
 if __name__ == "__main__":
