@@ -55,7 +55,7 @@ Inputs are column vectors of shape `(n, 1)`, labels are one-hot column vectors.
 | Person | GitHub |
 |--------|--------|
 | Karol | [karol_soppa](https://github.com/karol-soppa) |
-| Julek | [julianbro]((https://github.com/julianbro471)) |
+| Julek | [julianbro](https://github.com/julianbro471) |
 | Kuba | [godulajka](https://github.com/godulajka) |
 
 The class structure was designed together at a team meeting. Individual work:
